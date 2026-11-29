@@ -51,18 +51,19 @@ You don't have to take our word for it. Here's how to check.
 
 ### VirusTotal scan
 
-The 0.3.0 APK (the latest release) was scanned by [VirusTotal](https://www.virustotal.com/), which runs it through
+The 0.4.0 APK (the latest release) was scanned by [VirusTotal](https://www.virustotal.com/), which runs it through
 dozens of antivirus engines.
 
 | | |
 |---|---|
 | Result | **No security vendor flagged it as malicious: 0 of 66 engines** (6 more gave no verdict: they don't handle this file type) |
-| Full report | [virustotal.com/gui/file/b4b30e61…ea17](https://www.virustotal.com/gui/file/b4b30e6124f639c0024e43cb3b96d4a6455073a7ced246b9516364e5adc7ea17/detection) |
+| Full report | [virustotal.com/gui/file/5be10580…497b](https://www.virustotal.com/gui/file/5be10580764be704350f1fdd1a5a8ac7675c91d75106a1cb0e42e2aa5581497b/detection) |
 | Scanned | 29 November 2026 |
 
-<img src="docs/virustotal-0.3.0.jpg" alt="VirusTotal report for SxS Overlay 0.3.0: no security vendors flagged this file as malicious" width="320">
+<img src="docs/virustotal-0.4.0.jpg" alt="VirusTotal report for SxS Overlay 0.4.0: no security vendors flagged this file as malicious" width="320">
 
-Earlier releases: [0.2.1](https://www.virustotal.com/gui/file/7ac0ba2137fcc934e09e63cabc56637082d5420e4a9fb906c342c662dfeae9e4/detection)
+Earlier releases: [0.3.0](https://www.virustotal.com/gui/file/b4b30e6124f639c0024e43cb3b96d4a6455073a7ced246b9516364e5adc7ea17/detection) (0 of 66 engines, 29 November 2026),
+[0.2.1](https://www.virustotal.com/gui/file/7ac0ba2137fcc934e09e63cabc56637082d5420e4a9fb906c342c662dfeae9e4/detection)
 (scanned 29 November 2026) and
 [0.2.0](https://www.virustotal.com/gui/file/13bc7684c8c9efb156f4d55b510abea4530dff2bdc2987d1e64c636cf18b2131/detection)
 (0 of 65 engines, 23 November 2026).
@@ -72,12 +73,12 @@ Earlier releases: [0.2.1](https://www.virustotal.com/gui/file/7ac0ba2137fcc934e0
 The report above is for one exact file. Its SHA-256 fingerprint is:
 
 ```
-b4b30e6124f639c0024e43cb3b96d4a6455073a7ced246b9516364e5adc7ea17
+5be10580764be704350f1fdd1a5a8ac7675c91d75106a1cb0e42e2aa5581497b
 ```
 
 To check your copy, upload it to [virustotal.com](https://www.virustotal.com/gui/home/upload). If it's the same file,
-VirusTotal opens the same report. On a computer you can also run `sha256sum SxS-Overlay-0.3.0.apk` (Linux),
-`shasum -a 256 SxS-Overlay-0.3.0.apk` (Mac) or `certutil -hashfile SxS-Overlay-0.3.0.apk SHA256` (Windows).
+VirusTotal opens the same report. On a computer you can also run `sha256sum SxS-Overlay-0.4.0.apk` (Linux),
+`shasum -a 256 SxS-Overlay-0.4.0.apk` (Mac) or `certutil -hashfile SxS-Overlay-0.4.0.apk SHA256` (Windows).
 
 Every release is signed with the same key. Its certificate SHA-256 is
 `3d72ba387a5b2bbc5a715846a78f7e692d24765c7e24c92357535ce69bc724f7`. Android refuses to install an update signed with
