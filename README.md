@@ -19,6 +19,9 @@ Unofficial fan tool by LM Things. Not made by or affiliated with the game's deve
   - *Choose screenshots* opens your phone's photo picker.
   - *Read the game screen* (only in this app) reads the screen behind the panel directly, so you don't need to save
     screenshots. The panel hides for a moment while it reads.
+- **Alarms**: the Cart Upgrade Timer can set a phone alarm for when you'll have the materials for your next Cart
+  upgrade. It rings as a notification even when the bubble is stopped or the phone is asleep, and tapping it opens
+  the game. Alarms survive a restart.
 
 ## Install
 
@@ -69,7 +72,9 @@ any other key over this app.
 |---|---|
 | Display over other apps | To show the bubble and panel over the game. You turn this on yourself. |
 | Internet | To load sxs.lmthings.com in the panel. |
-| Foreground service and notifications | Android requires an "is running" notification to keep the bubble alive. Its Stop button closes the bubble. |
+| Foreground service and notifications | Android requires an "is running" notification to keep the bubble alive. Its Stop button closes the bubble. Alarms you set show as notifications too. |
+| Alarms and reminders, run at startup | So an alarm you set on the site rings on time, and is set again after the phone restarts. |
+| See the apps on your home screen | Only to find Sword x Staff by its name, so tapping an alarm opens the game. Nothing about your apps is stored or sent anywhere. |
 | Screen capture (asked only when you tap *Read the game screen*) | To read the game screen. Android asks first, every bubble session, and shows a screen-sharing indicator while it's on. |
 
 It does **not** ask for contacts, location, microphone, camera, storage, accessibility, or your game account. Photos

@@ -93,6 +93,8 @@ public class OverlayService extends Service {
     private PanelRoot panel;
     private WindowManager.LayoutParams panelLp;
     private WebView web;
+    /** Whether the panel shows the site itself; alarms are only taken from it. Set on the UI thread, read on the bridge's. */
+    private volatile boolean onSite;
     private boolean panelShown;
 
     @Override
@@ -231,7 +233,24 @@ public class OverlayService extends Service {
 
         @JavascriptInterface
         public int version() {
-            return 1;
+            return 2;
+        }
+
+        /** Rings at `at` (ms since 1970) with this title and text, even if the bubble is stopped. */
+        @JavascriptInterface
+        public boolean setAlarm(String id, double at, String title, String text) {
+            return onSite && Alarms.set(OverlayService.this, id, (long) at, title, text);
+        }
+
+        @JavascriptInterface
+        public void cancelAlarm(String id) {
+            if (onSite) Alarms.cancel(OverlayService.this, id);
+        }
+
+        /** When that alarm rings, or 0 when none is set. */
+        @JavascriptInterface
+        public double alarmAt(String id) {
+            return onSite ? Alarms.at(OverlayService.this, id) : 0;
         }
     }
 
@@ -678,9 +697,14 @@ public class OverlayService extends Service {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setTextZoom(100);
-        s.setUserAgentString(s.getUserAgentString() + " SxSOverlay/0.2");
+        s.setUserAgentString(s.getUserAgentString() + " SxSOverlay/0.3");
         web.setBackgroundColor(Color.rgb(16, 17, 22));
         web.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
+                onSite = url != null && SITE_HOST.equals(Uri.parse(url).getHost());
+            }
+
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
                 Uri u = req.getUrl();
