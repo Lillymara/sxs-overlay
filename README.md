@@ -35,6 +35,20 @@ Unofficial fan tool by LM Things. Not made by or affiliated with the game's deve
   (synthesised by [`tools/make-sounds.py`](tools/make-sounds.py), no outside sound files), your phone's notification
   sound, or your phone's alarm sound, which rings even on silent.
 
+## What 0.4.0 looks like
+
+Previews made from real game screenshots and the site's real screens (not yet captured on a phone running 0.4.0).
+
+<p>
+<img src="docs/screens/0.4.0-1-follow-along.jpg" alt="Follow along: the panel as a strip at the top of the game's Skill screen, showing one slot at a time" width="240">
+<img src="docs/screens/0.4.0-3-timers-bar.jpg" alt="Timers bar: level-up and Cart countdowns in a slim bar over the Cart" width="240">
+<img src="docs/screens/0.4.0-4-reminders.jpg" alt="Reset reminders on the Calendar, in the panel" width="240">
+</p>
+<p>
+<img src="docs/screens/0.4.0-2-read-loadout.jpg" alt="Reading a loadout: the game's Skill screen fills in the site's loadout" width="480">
+<img src="docs/screens/0.4.0-5-update-and-dot.jpg" alt="The update note in the panel and the ready dot on the bubble" width="240">
+</p>
+
 ## Install
 
 1. Download `SxS-Overlay-x.y.z.apk` from [Releases](https://github.com/Lillymara/sxs-overlay/releases/latest) on your phone
