@@ -5,7 +5,15 @@ import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.media.AudioAttributes;
+import android.media.Ringtone;
+import android.media.RingtoneManager;
+import android.net.Uri;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 
 /**
  * Alarms the site sets (like "Cart upgrade ready at 7:27 PM"). Android's alarm clock rings them on
@@ -74,6 +82,84 @@ final class Alarms {
         } catch (NumberFormatException e) {
             return 0;
         }
+    }
+
+    // ---- Sounds ----
+
+    /** The sounds to choose from: six made for this app (res/raw), then the phone's own two. */
+    static final String[] SOUNDS = {"chime", "bell", "marimba", "fanfare", "beeps", "sparkle", "phone", "alarm"};
+    private static final String SOUND_PREFS = "alarm-settings";
+    private static Ringtone playing;
+
+    static String sound(Context c) {
+        String s = c.getSharedPreferences(SOUND_PREFS, Context.MODE_PRIVATE).getString("sound", "chime");
+        return known(s) ? s : "chime";
+    }
+
+    static boolean setSound(Context c, String s) {
+        if (!known(s)) return false;
+        c.getSharedPreferences(SOUND_PREFS, Context.MODE_PRIVATE).edit().putString("sound", s).apply();
+        return true;
+    }
+
+    private static boolean known(String s) {
+        for (String k : SOUNDS) if (k.equals(s)) return true;
+        return false;
+    }
+
+    private static Uri soundUri(Context c, String s) {
+        if ("phone".equals(s)) return RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
+        if ("alarm".equals(s)) return RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
+        int id = c.getResources().getIdentifier("snd_" + s, "raw", c.getPackageName());
+        return Uri.parse("android.resource://" + c.getPackageName() + "/" + id);
+    }
+
+    /** The phone's alarm sound plays as an alarm, so it rings even when the phone is on silent. */
+    private static AudioAttributes attributes(String s) {
+        return new AudioAttributes.Builder()
+                .setUsage("alarm".equals(s) ? AudioAttributes.USAGE_ALARM : AudioAttributes.USAGE_NOTIFICATION)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build();
+    }
+
+    /**
+     * Android fixes a notification channel's sound once it's made, so each sound has a channel of its
+     * own ("Alarms: Chime"…), made the first time it's used. Returns the channel id for the chosen sound.
+     */
+    static String channel(Context c) {
+        String s = sound(c);
+        String id = "alarm-" + s;
+        NotificationManager nm = c.getSystemService(NotificationManager.class);
+        if (nm.getNotificationChannel(id) == null) {
+            String name = Character.toUpperCase(s.charAt(0)) + s.substring(1);
+            if ("phone".equals(s)) name = "Phone's notification sound";
+            if ("alarm".equals(s)) name = "Phone's alarm sound";
+            NotificationChannel ch = new NotificationChannel(id, "Alarms: " + name, NotificationManager.IMPORTANCE_HIGH);
+            ch.setDescription("Alarms you set in SxS Tools, like a Cart upgrade being ready, with this sound.");
+            ch.setSound(soundUri(c, s), attributes(s));
+            ch.enableVibration(true);
+            nm.createNotificationChannel(ch);
+        }
+        return id;
+    }
+
+    /** Plays a sound once so it can be chosen by ear (stopped after a few seconds). */
+    static void preview(Context c, String s) {
+        if (!known(s)) return;
+        new Handler(Looper.getMainLooper()).post(() -> {
+            if (playing != null) playing.stop();
+            Ringtone r = RingtoneManager.getRingtone(c, soundUri(c, s));
+            if (r == null) return;
+            r.setAudioAttributes(attributes(s));
+            playing = r;
+            r.play();
+            new Handler(Looper.getMainLooper()).postDelayed(() -> {
+                if (playing == r) {
+                    r.stop();
+                    playing = null;
+                }
+            }, 4000);
+        });
     }
 
     /** It rang: forget it. */

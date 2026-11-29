@@ -247,6 +247,23 @@ public class OverlayService extends Service {
             if (onSite) Alarms.cancel(OverlayService.this, id);
         }
 
+        /** The alarm sound: chime, bell, marimba, fanfare, beeps, sparkle, phone or alarm. */
+        @JavascriptInterface
+        public String alarmSound() {
+            return Alarms.sound(OverlayService.this);
+        }
+
+        @JavascriptInterface
+        public boolean setAlarmSound(String sound) {
+            return onSite && Alarms.setSound(OverlayService.this, sound);
+        }
+
+        /** Plays a sound so it can be picked by ear. */
+        @JavascriptInterface
+        public void playAlarmSound(String sound) {
+            if (onSite) Alarms.preview(OverlayService.this, sound);
+        }
+
         /** When that alarm rings, or 0 when none is set. */
         @JavascriptInterface
         public double alarmAt(String id) {

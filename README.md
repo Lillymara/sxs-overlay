@@ -19,9 +19,11 @@ Unofficial fan tool by LM Things. Not made by or affiliated with the game's deve
   - *Choose screenshots* opens your phone's photo picker.
   - *Read the game screen* (only in this app) reads the screen behind the panel directly, so you don't need to save
     screenshots. The panel hides for a moment while it reads.
-- **Alarms**: the Cart Upgrade Timer can set a phone alarm for when you'll have the materials for your next Cart
-  upgrade. It rings as a notification even when the bubble is stopped or the phone is asleep, and tapping it opens
-  the game. Alarms survive a restart.
+- **Alarms**: the Cart Upgrade Timer and the Level Timer can set a phone alarm (for when you'll have the materials for
+  your next Cart upgrade, or reach your next level). It rings as a notification even when the bubble is stopped or the
+  phone is asleep, and tapping it opens the game. Alarms survive a restart. Pick from 8 sounds: six made for this app
+  (synthesised by [`tools/make-sounds.py`](tools/make-sounds.py), no outside sound files), your phone's notification
+  sound, or your phone's alarm sound, which rings even on silent.
 
 ## Install
 
