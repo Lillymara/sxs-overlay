@@ -15,6 +15,10 @@ Unofficial fan tool by LM Things. Not made by or affiliated with the game's deve
   it to the ✕ at the bottom to close it.
 - **Panel** showing sxs.lmthings.com. It opens between the game's header and its bottom bar, so your currencies, Back
   and the tabs stay usable. Drag the panel's top bar to move it.
+- **Follow along** (0.4.0): on a loadout in the Loadouts page, *Follow along in game* shrinks the panel to a strip
+  across the top of the screen, over the game's name and power bar, and shows one slot at a time (which technique or
+  charm, which column and which tab), so you can put the loadout together on the game's Skill screen without closing
+  the panel. ⤢ brings the full panel back.
 - **Fill from screenshots**: the Level Timer and Season Planner can read your game screens.
   - *Choose screenshots* opens your phone's photo picker.
   - *Read the game screen* (only in this app) reads the screen behind the panel directly, so you don't need to save

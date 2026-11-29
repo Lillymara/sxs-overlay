@@ -96,6 +96,10 @@ public class OverlayService extends Service {
     /** Whether the panel shows the site itself; alarms are only taken from it. Set on the UI thread, read on the bridge's. */
     private volatile boolean onSite;
     private boolean panelShown;
+    /** The panel's header (drag, page buttons), hidden while the panel is a strip. */
+    private View panelHead;
+    /** Height (dp) of the strip the site asked for, or 0 for the full panel. */
+    private int stripDp;
 
     @Override
     public IBinder onBind(Intent intent) {
@@ -233,7 +237,24 @@ public class OverlayService extends Service {
 
         @JavascriptInterface
         public int version() {
-            return 2;
+            return 3;
+        }
+
+        /**
+         * Follow along: the panel becomes a strip this many dp tall across the top of the screen (over
+         * the game's name and power bar), so the game below stays in view and tappable. 0 goes back
+         * to the full panel.
+         */
+        @JavascriptInterface
+        public void setStrip(int heightDp) {
+            if (!onSite) return;
+            main.post(() -> setStripMode(Math.max(0, Math.min(heightDp, 300))));
+        }
+
+        /** Tucks the panel away, back to the bubble. */
+        @JavascriptInterface
+        public void hidePanel() {
+            if (onSite) main.post(OverlayService.this::hidePanel);
         }
 
         /** Rings at `at` (ms since 1970) with this title and text, even if the bubble is stopped. */
@@ -646,8 +667,23 @@ public class OverlayService extends Service {
         wm.addView(bubble, bubbleLp);
     }
 
+    private void setStripMode(int dp) {
+        if (!panelShown || dp == stripDp) return;
+        stripDp = dp;
+        if (panelHead != null) panelHead.setVisibility(dp > 0 ? View.GONE : View.VISIBLE);
+        sizePanel();
+        wm.updateViewLayout(panel, panelLp);
+        // The strip has its own buttons; the bubble would sit on top of them.
+        hideWindow(bubble, bubbleLp, dp > 0);
+    }
+
     private void hidePanel() {
         if (!panelShown) return;
+        if (stripDp > 0) {
+            stripDp = 0;
+            if (panelHead != null) panelHead.setVisibility(View.VISIBLE);
+            hideWindow(bubble, bubbleLp, false);
+        }
         setPanelFocus(false);
         removeQuietly(panel);
         panelShown = false;
@@ -686,6 +722,7 @@ public class OverlayService extends Service {
         head.addView(headButton("↻", v -> web.reload()));
         head.addView(headButton("—", v -> hidePanel()));
         col.addView(head, new LinearLayout.LayoutParams(-1, dp(40)));
+        panelHead = head;
         head.setOnTouchListener(new View.OnTouchListener() {
             float downX, downY;
             int startX, startY;
@@ -714,12 +751,14 @@ public class OverlayService extends Service {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setTextZoom(100);
-        s.setUserAgentString(s.getUserAgentString() + " SxSOverlay/0.3");
+        s.setUserAgentString(s.getUserAgentString() + " SxSOverlay/0.4");
         web.setBackgroundColor(Color.rgb(16, 17, 22));
         web.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
                 onSite = url != null && SITE_HOST.equals(Uri.parse(url).getHost());
+                // A new page starts with the full panel; it asks for the strip again if it wants it.
+                setStripMode(0);
             }
 
             @Override
@@ -777,6 +816,13 @@ public class OverlayService extends Service {
             panelLp.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE;
         }
         DisplayMetrics m = screen();
+        if (stripDp > 0) {
+            panelLp.width = m.widthPixels - dp(8);
+            panelLp.height = dp(stripDp);
+            panelLp.x = dp(4);
+            panelLp.y = dp(2);
+            return;
+        }
         boolean landscape = m.widthPixels > m.heightPixels;
         if (landscape) {
             panelLp.width = Math.min(m.widthPixels - dp(70), Math.max(dp(380), Math.round(m.widthPixels * 0.5f)));
