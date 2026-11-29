@@ -301,6 +301,12 @@ public class OverlayService extends Service {
             if (onSite) Alarms.preview(OverlayService.this, sound);
         }
 
+        /** Like setAlarm, ringing again every `everyMinutes` after that (e.g. 1440 for daily). */
+        @JavascriptInterface
+        public boolean setRepeatingAlarm(String id, double at, double everyMinutes, String title, String text) {
+            return onSite && Alarms.set(OverlayService.this, id, (long) at, Math.round(everyMinutes * 60_000), title, text);
+        }
+
         /** When that alarm rings, or 0 when none is set. */
         @JavascriptInterface
         public double alarmAt(String id) {
@@ -599,6 +605,7 @@ public class OverlayService extends Service {
             }
         });
         wm.addView(bubble, bubbleLp);
+        if (prefs.getBoolean("badge", false)) showBadge(true);
         keepBubbleOnScreen();
     }
 
@@ -672,7 +679,35 @@ public class OverlayService extends Service {
         else showPanel();
     }
 
+    // ---- Ready badge ----
+
+    /** An alarm rang: show a dot on the bubble (now, or when it next appears) until the panel opens. */
+    static void markReady(Context c) {
+        c.getSharedPreferences("overlay", MODE_PRIVATE).edit().putBoolean("badge", true).apply();
+        OverlayService s = current;
+        if (s != null) s.main.post(() -> s.showBadge(true));
+    }
+
+    private void showBadge(boolean on) {
+        if (!on) prefs.edit().putBoolean("badge", false).apply();
+        if (bubble == null) return;
+        if (!on) {
+            bubble.setForeground(null);
+            return;
+        }
+        GradientDrawable dot = new GradientDrawable();
+        dot.setShape(GradientDrawable.OVAL);
+        dot.setColor(Color.rgb(255, 90, 80));
+        dot.setStroke(dp(2), Color.WHITE);
+        int size = bubbleLp == null ? dp(48) : bubbleLp.width;
+        int d = Math.max(dp(10), size / 4);
+        // Inside the round clip, toward the top right.
+        int right = Math.round(size * 0.10f), top = Math.round(size * 0.08f);
+        bubble.setForeground(new android.graphics.drawable.InsetDrawable(dot, size - d - right, top, right, size - d - top));
+    }
+
     private void showPanel() {
+        showBadge(false);
         if (panel == null) buildPanel();
         sizePanel();
         wm.addView(panel, panelLp);
@@ -812,7 +847,13 @@ public class OverlayService extends Service {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setTextZoom(100);
-        s.setUserAgentString(s.getUserAgentString() + " SxSOverlay/0.4");
+        // The full version (e.g. SxSOverlay/0.4.0), so the site can tell when a newer app is out.
+        String version = "0";
+        try {
+            version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (Exception ignored) {
+        }
+        s.setUserAgentString(s.getUserAgentString() + " SxSOverlay/" + version);
         web.setBackgroundColor(Color.rgb(16, 17, 22));
         web.setWebViewClient(new WebViewClient() {
             @Override

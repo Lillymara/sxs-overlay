@@ -22,6 +22,9 @@ Unofficial fan tool by LM Things. Not made by or affiliated with the game's deve
 - **Timers bar** (0.4.0): *Keep timers on screen* on the Level Timer or the Cart Upgrade Timer shrinks the panel to a
   slim bar with your level-up and Cart upgrade countdowns. Drag its ⠿ handle up or down to wherever it covers nothing
   you need; it stays there. ↻ reads the game screen behind it and updates the timer that screen feeds.
+- **Reminders and badge** (0.4.0): the Calendar can set a reminder before every daily reset that repeats each day,
+  and a dot appears on the bubble when an alarm has rung, until you next open the panel.
+- **Update note** (0.4.0): the app tells the site its version, so the panel shows a note when a newer release is out.
 - **Fill from screenshots**: the Level Timer and Season Planner can read your game screens.
   - *Choose screenshots* opens your phone's photo picker.
   - *Read the game screen* (only in this app) reads the screen behind the panel directly, so you don't need to save

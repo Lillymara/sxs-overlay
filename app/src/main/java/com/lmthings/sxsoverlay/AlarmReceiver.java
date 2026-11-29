@@ -40,6 +40,8 @@ public class AlarmReceiver extends BroadcastReceiver {
                 .setCategory(Notification.CATEGORY_REMINDER)
                 .build();
         nm.notify(id.hashCode(), n);
+        // A dot on the bubble until the panel is next opened.
+        OverlayService.markReady(c);
     }
 
     /** Sword x Staff, found by its name on the home screen, so tapping the alarm opens the game. */

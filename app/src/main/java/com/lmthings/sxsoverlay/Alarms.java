@@ -42,13 +42,33 @@ final class Alarms {
 
     /** Sets (or moves) an alarm. False for a time already past or too far ahead. */
     static boolean set(Context c, String id, long at, String title, String text) {
+        return set(c, id, at, 0, title, text);
+    }
+
+    /**
+     * Sets (or moves) an alarm that rings again every `every` ms after `at` (0 for once only), like
+     * a reminder before each daily reset. Repeats are from 1 hour to 30 days apart.
+     */
+    static boolean set(Context c, String id, long at, long every, String title, String text) {
         long now = System.currentTimeMillis();
         if (!validId(id) || at <= now || at > now + 30L * 24 * 3_600_000) return false;
+        if (every != 0 && (every < 3_600_000L || every > 30L * 24 * 3_600_000)) return false;
         title = clip(title, 80);
         text = clip(text, 200);
-        prefs(c).edit().putString(id, at + "\n" + title + "\n" + text).apply();
+        // Saved as at, title, text and then the repeat, so alarms saved by 0.3.0 still read.
+        prefs(c).edit().putString(id, at + "\n" + title + "\n" + text + (every > 0 ? "\n" + every : "")).apply();
         schedule(c, id, at, title, text);
         return true;
+    }
+
+    /** How often the alarm repeats (ms), or 0. */
+    private static long every(String saved) {
+        String[] p = saved == null ? new String[0] : saved.split("\n", 4);
+        try {
+            return p.length > 3 ? Long.parseLong(p[3]) : 0;
+        } catch (NumberFormatException e) {
+            return 0;
+        }
     }
 
     private static void schedule(Context c, String id, long at, String title, String text) {
@@ -162,8 +182,22 @@ final class Alarms {
         });
     }
 
-    /** It rang: forget it. */
+    /** It rang: forget it, or set it for next time if it repeats. */
     static void done(Context c, String id) {
+        String saved = prefs(c).getString(id, null);
+        long every = every(saved);
+        if (every > 0) {
+            String[] p = saved.split("\n", 4);
+            try {
+                long at = Long.parseLong(p[0]), now = System.currentTimeMillis();
+                while (at <= now) at += every;
+                prefs(c).edit().putString(id, at + "\n" + p[1] + "\n" + p[2] + "\n" + every).apply();
+                schedule(c, id, at, p[1], p[2]);
+                return;
+            } catch (NumberFormatException ignored) {
+                // Fall through and forget it.
+            }
+        }
         prefs(c).edit().remove(id).apply();
     }
 
@@ -171,10 +205,17 @@ final class Alarms {
     static void restore(Context c) {
         long now = System.currentTimeMillis();
         for (String id : prefs(c).getAll().keySet()) {
-            String[] p = String.valueOf(prefs(c).getString(id, "")).split("\n", 3);
+            String saved = String.valueOf(prefs(c).getString(id, ""));
+            String[] p = saved.split("\n", 4);
             if (p.length < 3) continue;
             try {
                 long at = Long.parseLong(p[0]);
+                long every = every(saved);
+                // A repeating alarm that came due while the phone was off goes on to its next time.
+                if (every > 0 && at < now) {
+                    while (at < now) at += every;
+                    prefs(c).edit().putString(id, at + "\n" + p[1] + "\n" + p[2] + "\n" + every).apply();
+                }
                 schedule(c, id, Math.max(at, now + 5_000), p[1], p[2]);
             } catch (NumberFormatException ignored) {
                 prefs(c).edit().remove(id).apply();
