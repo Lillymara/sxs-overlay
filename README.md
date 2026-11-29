@@ -52,7 +52,9 @@ dozens of antivirus engines.
 
 <img src="docs/virustotal-0.3.0.jpg" alt="VirusTotal report for SxS Overlay 0.3.0: no security vendors flagged this file as malicious" width="320">
 
-Earlier releases: [0.2.0](https://www.virustotal.com/gui/file/13bc7684c8c9efb156f4d55b510abea4530dff2bdc2987d1e64c636cf18b2131/detection)
+Earlier releases: [0.2.1](https://www.virustotal.com/gui/file/7ac0ba2137fcc934e09e63cabc56637082d5420e4a9fb906c342c662dfeae9e4/detection)
+(scanned 29 November 2026) and
+[0.2.0](https://www.virustotal.com/gui/file/13bc7684c8c9efb156f4d55b510abea4530dff2bdc2987d1e64c636cf18b2131/detection)
 (0 of 65 engines, 23 November 2026).
 
 ### Check that your download is the scanned file
