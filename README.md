@@ -19,6 +19,9 @@ Unofficial fan tool by LM Things. Not made by or affiliated with the game's deve
   across the top of the screen, over the game's name and power bar, and shows one slot at a time (which technique or
   charm, which column and which tab), so you can put the loadout together on the game's Skill screen without closing
   the panel. ⤢ brings the full panel back.
+- **Timers bar** (0.4.0): *Keep timers on screen* on the Level Timer or the Cart Upgrade Timer shrinks the panel to a
+  slim bar with your level-up and Cart upgrade countdowns. Drag its ⠿ handle up or down to wherever it covers nothing
+  you need; it stays there. ↻ reads the game screen behind it and updates the timer that screen feeds.
 - **Fill from screenshots**: the Level Timer and Season Planner can read your game screens.
   - *Choose screenshots* opens your phone's photo picker.
   - *Read the game screen* (only in this app) reads the screen behind the panel directly, so you don't need to save

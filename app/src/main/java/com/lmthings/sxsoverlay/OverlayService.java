@@ -100,6 +100,11 @@ public class OverlayService extends Service {
     private View panelHead;
     /** Height (dp) of the strip the site asked for, or 0 for the full panel. */
     private int stripDp;
+    /** The strip is a bar you can drag up and down (Timers), not pinned to the top (Follow along). */
+    private boolean barMode;
+    /** The bar's drag handle, down its left edge; only shown in bar mode. */
+    private View barGrip;
+    private LinearLayout panelCol;
 
     @Override
     public IBinder onBind(Intent intent) {
@@ -184,7 +189,8 @@ public class OverlayService extends Service {
     private void setOverlaysHidden(boolean hide) {
         if (overlaysHidden == hide) return;
         overlaysHidden = hide;
-        hideWindow(bubble, bubbleLp, hide);
+        // While the panel is a strip, the bubble stays hidden: the strip has its own buttons.
+        hideWindow(bubble, bubbleLp, hide || (panelShown && stripDp > 0));
         if (panelShown) hideWindow(panel, panelLp, hide);
     }
 
@@ -248,7 +254,17 @@ public class OverlayService extends Service {
         @JavascriptInterface
         public void setStrip(int heightDp) {
             if (!onSite) return;
-            main.post(() -> setStripMode(Math.max(0, Math.min(heightDp, 300))));
+            main.post(() -> setStripMode(Math.max(0, Math.min(heightDp, 300)), false));
+        }
+
+        /**
+         * Timers: like setStrip, but a slim bar with a handle on its left edge, so it can be dragged up
+         * or down to wherever it covers nothing you need; it stays where it's put. 0 goes back.
+         */
+        @JavascriptInterface
+        public void setBar(int heightDp) {
+            if (!onSite) return;
+            main.post(() -> setStripMode(Math.max(0, Math.min(heightDp, 200)), true));
         }
 
         /** Tucks the panel away, back to the bubble. */
@@ -667,10 +683,17 @@ public class OverlayService extends Service {
         wm.addView(bubble, bubbleLp);
     }
 
-    private void setStripMode(int dp) {
-        if (!panelShown || dp == stripDp) return;
+    private void setStripMode(int dp, boolean bar) {
+        if (!panelShown || (dp == stripDp && (dp == 0 || bar == barMode))) return;
         stripDp = dp;
+        barMode = dp > 0 && bar;
         if (panelHead != null) panelHead.setVisibility(dp > 0 ? View.GONE : View.VISIBLE);
+        if (barGrip != null) barGrip.setVisibility(barMode ? View.VISIBLE : View.GONE);
+        if (panelCol != null) {
+            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) panelCol.getLayoutParams();
+            lp.leftMargin = barMode ? dp(22) : 0;
+            panelCol.setLayoutParams(lp);
+        }
         sizePanel();
         wm.updateViewLayout(panel, panelLp);
         // The strip has its own buttons; the bubble would sit on top of them.
@@ -681,7 +704,14 @@ public class OverlayService extends Service {
         if (!panelShown) return;
         if (stripDp > 0) {
             stripDp = 0;
+            barMode = false;
             if (panelHead != null) panelHead.setVisibility(View.VISIBLE);
+            if (barGrip != null) barGrip.setVisibility(View.GONE);
+            if (panelCol != null) {
+                FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) panelCol.getLayoutParams();
+                lp.leftMargin = 0;
+                panelCol.setLayoutParams(lp);
+            }
             hideWindow(bubble, bubbleLp, false);
         }
         setPanelFocus(false);
@@ -704,6 +734,37 @@ public class OverlayService extends Service {
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
         panel.addView(col, new FrameLayout.LayoutParams(-1, -1));
+        panelCol = col;
+
+        // The bar's handle: drag it to move the bar up or down.
+        TextView handle = new TextView(this);
+        handle.setText("⠿");
+        handle.setTextColor(Color.rgb(170, 170, 180));
+        handle.setTextSize(16);
+        handle.setGravity(Gravity.CENTER);
+        handle.setBackgroundColor(Color.rgb(28, 29, 36));
+        handle.setVisibility(View.GONE);
+        panel.addView(handle, new FrameLayout.LayoutParams(dp(22), -1, Gravity.START));
+        barGrip = handle;
+        handle.setOnTouchListener(new View.OnTouchListener() {
+            float downY;
+            int startY;
+
+            @Override
+            public boolean onTouch(View v, MotionEvent e) {
+                if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                    downY = e.getRawY();
+                    startY = panelLp.y;
+                } else if (e.getActionMasked() == MotionEvent.ACTION_MOVE) {
+                    DisplayMetrics m = screen();
+                    panelLp.y = Math.max(0, Math.min(m.heightPixels - panelLp.height, startY + Math.round(e.getRawY() - downY)));
+                    wm.updateViewLayout(panel, panelLp);
+                } else if (e.getActionMasked() == MotionEvent.ACTION_UP) {
+                    prefs.edit().putInt("bary", panelLp.y).apply();
+                }
+                return true;
+            }
+        });
 
         // Header: drag it to move the panel; buttons to switch page, reload and hide.
         LinearLayout head = new LinearLayout(this);
@@ -758,7 +819,7 @@ public class OverlayService extends Service {
             public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
                 onSite = url != null && SITE_HOST.equals(Uri.parse(url).getHost());
                 // A new page starts with the full panel; it asks for the strip again if it wants it.
-                setStripMode(0);
+                setStripMode(0, false);
             }
 
             @Override
@@ -820,7 +881,7 @@ public class OverlayService extends Service {
             panelLp.width = m.widthPixels - dp(8);
             panelLp.height = dp(stripDp);
             panelLp.x = dp(4);
-            panelLp.y = dp(2);
+            panelLp.y = barMode ? Math.max(0, Math.min(prefs.getInt("bary", dp(2)), m.heightPixels - panelLp.height)) : dp(2);
             return;
         }
         boolean landscape = m.widthPixels > m.heightPixels;
