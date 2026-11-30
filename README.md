@@ -1,7 +1,8 @@
 # SxS Overlay
 
 A floating bubble for **Sword x Staff** on Android. Tap it in game to open [SxS Tools](https://sxs.lmthings.com/)
-(Loadouts, Level Timer, Season Planner) in a panel over the game, without leaving it.
+(Loadouts, Level Timer, Cart Upgrade Timer and the rest) in a panel over the game, without leaving it. The panel's
+header has buttons for the three used most: Loadouts, Level and Cart (0.4.2).
 
 Unofficial fan tool by LM Things. Not made by or affiliated with the game's developers.
 

@@ -842,7 +842,8 @@ public class OverlayService extends Service {
             }
         });
 
-        // Header: drag it to move the panel; buttons to switch page, reload and hide.
+        // Header: drag it to move the panel; buttons for the most-used pages (Loadouts, the Level Timer,
+        // the Cart Upgrade Timer), reload and hide. Everything else is in the site's own menu.
         LinearLayout head = new LinearLayout(this);
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
@@ -855,7 +856,7 @@ public class OverlayService extends Service {
         head.addView(grip, new LinearLayout.LayoutParams(0, -2, 1));
         head.addView(headButton("Loadouts", v -> web.loadUrl(SITE + "/loadouts")));
         head.addView(headButton("Level", v -> web.loadUrl(SITE + "/timer")));
-        head.addView(headButton("Planner", v -> web.loadUrl(SITE + "/planner")));
+        head.addView(headButton("Cart", v -> web.loadUrl(SITE + "/cart")));
         head.addView(headButton("↻", v -> web.reload()));
         head.addView(headButton("—", v -> hidePanel()));
         col.addView(head, new LinearLayout.LayoutParams(-1, dp(40)));
