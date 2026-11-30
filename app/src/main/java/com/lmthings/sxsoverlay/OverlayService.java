@@ -120,6 +120,7 @@ public class OverlayService extends Service {
         wasTall = tall(screen());
         startInForeground(false);
         addBubble();
+        checkForUpdate();
     }
 
     @Override
@@ -679,9 +680,11 @@ public class OverlayService extends Service {
         else showPanel();
     }
 
-    // ---- Ready badge ----
+    // ---- Awake face ----
+    // The bubble's face sleeps (eyes closed) until there's something to see: an alarm has rung, or a
+    // newer version of the app is out. Then its eyes open until the panel is opened.
 
-    /** An alarm rang: show a dot on the bubble (now, or when it next appears) until the panel opens. */
+    /** An alarm rang: open the bubble's eyes (now, or when it next appears) until the panel opens. */
     static void markReady(Context c) {
         c.getSharedPreferences("overlay", MODE_PRIVATE).edit().putBoolean("badge", true).apply();
         OverlayService s = current;
@@ -690,20 +693,58 @@ public class OverlayService extends Service {
 
     private void showBadge(boolean on) {
         if (!on) prefs.edit().putBoolean("badge", false).apply();
-        if (bubble == null) return;
-        if (!on) {
-            bubble.setForeground(null);
-            return;
+        if (bubble != null) bubble.setImageResource(on ? R.drawable.bubble_awake : R.drawable.bubble);
+    }
+
+    private static final String RELEASES = "https://api.github.com/repos/Lillymara/sxs-overlay/releases/latest";
+
+    /**
+     * At most every 12 hours, asks GitHub for the latest release; one newer than this app opens the
+     * bubble's eyes, once per version (the panel then shows the site's note about the update).
+     */
+    private void checkForUpdate() {
+        long now = System.currentTimeMillis();
+        if (now - prefs.getLong("updateChecked", 0) < 12 * 3_600_000L) return;
+        prefs.edit().putLong("updateChecked", now).apply();
+        new Thread(() -> {
+            try {
+                java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(RELEASES).openConnection();
+                c.setConnectTimeout(10_000);
+                c.setReadTimeout(10_000);
+                c.setRequestProperty("Accept", "application/vnd.github+json");
+                if (c.getResponseCode() != 200) return;
+                StringBuilder b = new StringBuilder();
+                try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(c.getInputStream(), "UTF-8"))) {
+                    for (String line; (line = r.readLine()) != null; ) b.append(line);
+                }
+                String tag = new JSONObject(b.toString()).optString("tag_name", "").replaceFirst("^v", "");
+                String mine = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+                if (newer(tag, mine) && !tag.equals(prefs.getString("updateSeen", ""))) {
+                    prefs.edit().putString("updateSeen", tag).apply();
+                    markReady(this);
+                }
+            } catch (Exception ignored) {
+                // Offline or GitHub unreachable: try again next time.
+            }
+        }).start();
+    }
+
+    /** Whether version a (like "0.5.0") is newer than b. */
+    static boolean newer(String a, String b) {
+        String[] x = a.split("\\."), y = b.split("\\.");
+        for (int i = 0; i < Math.max(x.length, y.length); i++) {
+            int p = i < x.length ? num(x[i]) : 0, q = i < y.length ? num(y[i]) : 0;
+            if (p != q) return p > q;
         }
-        GradientDrawable dot = new GradientDrawable();
-        dot.setShape(GradientDrawable.OVAL);
-        dot.setColor(Color.rgb(255, 90, 80));
-        dot.setStroke(dp(2), Color.WHITE);
-        int size = bubbleLp == null ? dp(48) : bubbleLp.width;
-        int d = Math.max(dp(10), size / 4);
-        // Inside the round clip, toward the top right.
-        int right = Math.round(size * 0.10f), top = Math.round(size * 0.08f);
-        bubble.setForeground(new android.graphics.drawable.InsetDrawable(dot, size - d - right, top, right, size - d - top));
+        return false;
+    }
+
+    private static int num(String s) {
+        try {
+            return Integer.parseInt(s.replaceAll("\\D.*", ""));
+        } catch (NumberFormatException e) {
+            return 0;
+        }
     }
 
     private void showPanel() {

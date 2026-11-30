@@ -25,6 +25,8 @@ Unofficial fan tool by LM Things. Not made by or affiliated with the game's deve
 - **Reminders and badge** (0.4.0): the Calendar can set a reminder before every daily reset that repeats each day,
   and a dot appears on the bubble when an alarm has rung, until you next open the panel.
 - **Update note** (0.4.0): the app tells the site its version, so the panel shows a note when a newer release is out.
+- **Sleepy bubble** (0.4.1): the bubble is a face with its eyes closed. Its eyes open when an alarm has rung or a newer
+  version is out (checked at most every 12 hours), until you next open the panel. The bubble's red dot is gone.
 - **Fill from screenshots**: the Level Timer and Season Planner can read your game screens.
   - *Choose screenshots* opens your phone's photo picker.
   - *Read the game screen* (only in this app) reads the screen behind the panel directly, so you don't need to save
