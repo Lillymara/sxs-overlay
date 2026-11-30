@@ -2,7 +2,8 @@
 
 A floating bubble for **Sword x Staff** on Android. Tap it in game to open [SxS Tools](https://sxs.lmthings.com/)
 (Loadouts, Level Timer, Cart Upgrade Timer and the rest) in a panel over the game, without leaving it. The panel's
-header has buttons for the three used most: Loadouts, Level and Cart (0.4.2).
+header has buttons for the three used most: Loadouts, Level and Cart (0.4.2). The timers bar and the Follow along
+strip start below the camera cut-out, so a camera hole at the top of the screen doesn't cover them (0.4.2).
 
 Unofficial fan tool by LM Things. Not made by or affiliated with the game's developers.
 

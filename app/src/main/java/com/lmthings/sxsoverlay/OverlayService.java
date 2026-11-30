@@ -507,6 +507,26 @@ public class OverlayService extends Service {
         return Math.round(m.heightPixels * 0.054f);
     }
 
+    /**
+     * How far down from the top the camera cut-out reaches (or, when the phone doesn't say, the status
+     * bar, where camera holes sit), so the strip and the timers bar start below it.
+     */
+    private int topSafe() {
+        DisplayMetrics m = screen();
+        int bottom = 0;
+        if (Build.VERSION.SDK_INT >= 29) {
+            android.view.DisplayCutout c = wm.getDefaultDisplay().getCutout();
+            if (c != null)
+                for (android.graphics.Rect r : c.getBoundingRects())
+                    if (r.top < m.heightPixels / 4 && r.height() < m.heightPixels / 4) bottom = Math.max(bottom, r.bottom);
+        }
+        if (bottom == 0 && m.heightPixels > m.widthPixels) {
+            int id = getResources().getIdentifier("status_bar_height", "dimen", "android");
+            if (id > 0) bottom = getResources().getDimensionPixelSize(id);
+        }
+        return bottom + dp(2);
+    }
+
     /** Small enough to fit inside the empty strip on phones. */
     private int bubbleSize() {
         DisplayMetrics m = screen();
@@ -833,7 +853,7 @@ public class OverlayService extends Service {
                     startY = panelLp.y;
                 } else if (e.getActionMasked() == MotionEvent.ACTION_MOVE) {
                     DisplayMetrics m = screen();
-                    panelLp.y = Math.max(0, Math.min(m.heightPixels - panelLp.height, startY + Math.round(e.getRawY() - downY)));
+                    panelLp.y = Math.max(topSafe(), Math.min(m.heightPixels - panelLp.height, startY + Math.round(e.getRawY() - downY)));
                     wm.updateViewLayout(panel, panelLp);
                 } else if (e.getActionMasked() == MotionEvent.ACTION_UP) {
                     prefs.edit().putInt("bary", panelLp.y).apply();
@@ -964,7 +984,9 @@ public class OverlayService extends Service {
             panelLp.width = m.widthPixels - dp(8);
             panelLp.height = dp(stripDp);
             panelLp.x = dp(4);
-            panelLp.y = barMode ? Math.max(0, Math.min(prefs.getInt("bary", dp(2)), m.heightPixels - panelLp.height)) : dp(2);
+            // Below the camera cut-out: many phones have a camera hole at the top middle.
+            int safe = topSafe();
+            panelLp.y = barMode ? Math.max(safe, Math.min(prefs.getInt("bary", safe), m.heightPixels - panelLp.height)) : safe;
             return;
         }
         boolean landscape = m.widthPixels > m.heightPixels;
