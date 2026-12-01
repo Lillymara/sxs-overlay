@@ -3,7 +3,7 @@ android {
     namespace 'com.lmthings.sxsoverlay'
     compileSdk 35
     buildToolsVersion '35.0.0'
-    defaultConfig { applicationId 'com.lmthings.sxsoverlay'; minSdk 26; targetSdk 35; versionCode 7; versionName '0.4.2' }
+    defaultConfig { applicationId 'com.lmthings.sxsoverlay'; minSdk 26; targetSdk 35; versionCode 8; versionName '0.4.3' }
     // Release builds are signed with the same key as the earlier debug builds, so they install over them.
     lint { checkReleaseBuilds false }
     buildTypes { release { signingConfig signingConfigs.debug; minifyEnabled false } }

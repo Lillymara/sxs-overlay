@@ -244,7 +244,7 @@ public class OverlayService extends Service {
 
         @JavascriptInterface
         public int version() {
-            return 3;
+            return 4;
         }
 
         /**
@@ -306,6 +306,28 @@ public class OverlayService extends Service {
         @JavascriptInterface
         public boolean setRepeatingAlarm(String id, double at, double everyMinutes, String title, String text) {
             return onSite && Alarms.set(OverlayService.this, id, (long) at, Math.round(everyMinutes * 60_000), title, text);
+        }
+
+        /** What would keep alarms from being heard (see Alarms.problems), comma-separated; empty when all is well. */
+        @JavascriptInterface
+        public String alarmProblems() {
+            return onSite ? Alarms.problems(OverlayService.this) : "";
+        }
+
+        /** Opens the Android settings screen for one of alarmProblems(). */
+        @JavascriptInterface
+        public void openAlarmSettings(String which) {
+            if (!onSite) return;
+            main.post(() -> {
+                OverlayService.this.hidePanel();
+                Alarms.openSettings(OverlayService.this, which);
+            });
+        }
+
+        /** Rings a test alarm in 10 seconds. */
+        @JavascriptInterface
+        public boolean testAlarm() {
+            return onSite && Alarms.test(OverlayService.this);
         }
 
         /** When that alarm rings, or 0 when none is set. */

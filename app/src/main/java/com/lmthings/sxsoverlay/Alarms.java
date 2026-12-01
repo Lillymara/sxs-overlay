@@ -8,6 +8,8 @@ import android.content.SharedPreferences;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.media.AudioAttributes;
+import android.media.AudioManager;
+import android.provider.Settings;
 import android.media.Ringtone;
 import android.media.RingtoneManager;
 import android.net.Uri;
@@ -221,6 +223,68 @@ final class Alarms {
                 prefs(c).edit().remove(id).apply();
             }
         }
+    }
+
+    // ---- Checking that alarms can be heard ----
+
+    /**
+     * What would keep an alarm from being seen or heard, as a comma-separated list: "notifications"
+     * (turned off for the app), "channel" (this sound's alarms turned off or silenced in Android's
+     * settings), "dnd" (Do Not Disturb is on), "silent" (the phone is on vibrate or silent, and the
+     * sound isn't the phone's alarm sound), "volume" (that sound's volume is at zero), "exact" (exact
+     * alarms not allowed, so they may ring a few minutes late). Empty when all is well.
+     */
+    static String problems(Context c) {
+        StringBuilder out = new StringBuilder();
+        NotificationManager nm = c.getSystemService(NotificationManager.class);
+        if (!nm.areNotificationsEnabled()) add(out, "notifications");
+        else {
+            NotificationChannel ch = nm.getNotificationChannel(channel(c));
+            if (ch != null && (ch.getImportance() < NotificationManager.IMPORTANCE_DEFAULT || ch.getSound() == null)) add(out, "channel");
+        }
+        if (nm.getCurrentInterruptionFilter() > NotificationManager.INTERRUPTION_FILTER_ALL) add(out, "dnd");
+        AudioManager audio = c.getSystemService(AudioManager.class);
+        boolean alarmSound = "alarm".equals(sound(c));
+        if (!alarmSound && audio.getRingerMode() != AudioManager.RINGER_MODE_NORMAL) add(out, "silent");
+        else if (audio.getStreamVolume(alarmSound ? AudioManager.STREAM_ALARM : AudioManager.STREAM_NOTIFICATION) == 0) add(out, "volume");
+        if (Build.VERSION.SDK_INT >= 31 && !c.getSystemService(AlarmManager.class).canScheduleExactAlarms()) add(out, "exact");
+        return out.toString();
+    }
+
+    private static void add(StringBuilder b, String s) {
+        if (b.length() > 0) b.append(',');
+        b.append(s);
+    }
+
+    /** Opens the Android settings screen that fixes a problem from problems(). */
+    static void openSettings(Context c, String which) {
+        Intent i;
+        if ("channel".equals(which) && Build.VERSION.SDK_INT >= 26) {
+            i = new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, c.getPackageName())
+                    .putExtra(Settings.EXTRA_CHANNEL_ID, channel(c));
+        } else if ("dnd".equals(which)) {
+            i = new Intent(Settings.ACTION_ZEN_MODE_PRIORITY_SETTINGS);
+        } else if ("silent".equals(which) || "volume".equals(which)) {
+            i = new Intent(Settings.ACTION_SOUND_SETTINGS);
+        } else if ("exact".equals(which) && Build.VERSION.SDK_INT >= 31) {
+            i = new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + c.getPackageName()));
+        } else {
+            i = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, c.getPackageName());
+        }
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            c.startActivity(i);
+        } catch (Exception e) {
+            // Some phones lack that screen: the app's own settings page instead.
+            c.startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + c.getPackageName()))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        }
+    }
+
+    /** A test alarm, rung in 10 seconds exactly as a real one would be. */
+    static boolean test(Context c) {
+        return set(c, "test", System.currentTimeMillis() + 10_000, "Test alarm", "This is how your SxS Tools alarms ring.");
     }
 
     private static String clip(String s, int max) {
