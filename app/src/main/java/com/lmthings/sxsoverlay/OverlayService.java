@@ -739,14 +739,18 @@ public class OverlayService extends Service {
     }
 
     private static final String RELEASES = "https://api.github.com/repos/Lillymara/sxs-overlay/releases/latest";
+    private static final String RELEASE_PAGE = "https://github.com/Lillymara/sxs-overlay/releases/latest";
+    private static final String UPDATES = "updates";
 
     /**
-     * At most every 12 hours, asks GitHub for the latest release; one newer than this app opens the
-     * bubble's eyes, once per version (the panel then shows the site's note about the update).
+     * When the bubble starts and each time the panel opens, at most every 6 hours, asks GitHub for the
+     * latest release. One newer than this app opens the bubble's eyes and posts a notification that
+     * opens the download page, once per version (the panel also shows the site's note about it).
      */
     private void checkForUpdate() {
         long now = System.currentTimeMillis();
-        if (now - prefs.getLong("updateChecked", 0) < 12 * 3_600_000L) return;
+        if (now - prefs.getLong("updateChecked", 0) < 6 * 3_600_000L) return;
+        // Counted from now; a failed check tries again in an hour instead.
         prefs.edit().putLong("updateChecked", now).apply();
         new Thread(() -> {
             try {
@@ -754,7 +758,10 @@ public class OverlayService extends Service {
                 c.setConnectTimeout(10_000);
                 c.setReadTimeout(10_000);
                 c.setRequestProperty("Accept", "application/vnd.github+json");
-                if (c.getResponseCode() != 200) return;
+                if (c.getResponseCode() != 200) {
+                    retryUpdateSoon();
+                    return;
+                }
                 StringBuilder b = new StringBuilder();
                 try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(c.getInputStream(), "UTF-8"))) {
                     for (String line; (line = r.readLine()) != null; ) b.append(line);
@@ -764,11 +771,41 @@ public class OverlayService extends Service {
                 if (newer(tag, mine) && !tag.equals(prefs.getString("updateSeen", ""))) {
                     prefs.edit().putString("updateSeen", tag).apply();
                     markReady(this);
+                    notifyUpdate(tag, mine);
                 }
-            } catch (Exception ignored) {
-                // Offline or GitHub unreachable: try again next time.
+            } catch (Exception e) {
+                // Offline or GitHub unreachable: try again soon.
+                retryUpdateSoon();
             }
         }).start();
+    }
+
+    private void retryUpdateSoon() {
+        prefs.edit().putLong("updateChecked", System.currentTimeMillis() - 5 * 3_600_000L).apply();
+    }
+
+    /** "SxS Overlay 0.4.4 is out": tapping it opens the download page. */
+    private void notifyUpdate(String tag, String mine) {
+        try {
+            NotificationManager nm = getSystemService(NotificationManager.class);
+            if (nm.getNotificationChannel(UPDATES) == null) {
+                NotificationChannel ch = new NotificationChannel(UPDATES, "App updates", NotificationManager.IMPORTANCE_DEFAULT);
+                ch.setDescription("When a newer version of SxS Overlay is out.");
+                nm.createNotificationChannel(ch);
+            }
+            Intent open = new Intent(Intent.ACTION_VIEW, Uri.parse(RELEASE_PAGE)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            PendingIntent tap = PendingIntent.getActivity(this, 3, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+            Notification n = new Notification.Builder(this, UPDATES)
+                    .setSmallIcon(android.R.drawable.stat_sys_download_done)
+                    .setContentTitle("SxS Overlay " + tag + " is out")
+                    .setContentText("You have " + mine + ". Tap to download the update.")
+                    .setContentIntent(tap)
+                    .setAutoCancel(true)
+                    .build();
+            nm.notify(4242, n);
+        } catch (Exception ignored) {
+            // Notifications blocked: the bubble's eyes and the panel's note still show it.
+        }
     }
 
     /** Whether version a (like "0.5.0") is newer than b. */
@@ -791,6 +828,7 @@ public class OverlayService extends Service {
 
     private void showPanel() {
         showBadge(false);
+        checkForUpdate();
         if (panel == null) buildPanel();
         sizePanel();
         wm.addView(panel, panelLp);
