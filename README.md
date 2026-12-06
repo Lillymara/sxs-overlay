@@ -36,7 +36,9 @@ Unofficial fan tool by LM Things. Not made by or affiliated with the game's deve
   - **Faster loadout reading** (0.4.4): on the Loadouts page and Follow along's ↻, the app reads the Skill screen's
     words with Android's own text reader (Google's ML Kit, part of Google Play services) and sends them with the
     picture. That finds the Skill screen's tabs in a fraction of a second instead of the page's slower reader; the
-    skill icons are still matched by the page. Without Google Play services the page reads the screen as before.
+    skill icons are still matched by the page. Without Google Play services the page reads the screen as before. Don't
+    want Google's reader? Untick *Use Android's faster text reader (Google)* under *Read the game screen* on the
+    Loadouts page: the app then never runs it, and the page reads the screen itself.
 - **Alarms**: the Cart Upgrade Timer and the Level Timer can set a phone alarm (for when you'll have the materials for
   your next Cart upgrade, or reach your next level). It rings as a notification even when the bubble is stopped or the
   phone is asleep, and tapping it opens the game. Alarms survive a restart. Pick from 8 sounds: six made for this app
@@ -124,7 +126,8 @@ you pick are only those you choose in Android's photo picker.
 **Your screenshots stay on your phone.** Screens are read on your phone by the web page's built-in text reader and,
 for the Skill screen (0.4.4), by Android's text reader (Google's ML Kit in Google Play services), which also runs on
 the phone. They aren't uploaded anywhere. ML Kit does send Google usage statistics (like your device model, the app's
-name and version, and how long reading took), never the picture or its text. The panel only loads sxs.lmthings.com; other links open in your normal browser.
+name and version, and how long reading took), never the picture or its text. You can turn it off on the Loadouts
+page (see *Faster loadout reading* above). The panel only loads sxs.lmthings.com; other links open in your normal browser.
 
 ### Read or build the code yourself
 
