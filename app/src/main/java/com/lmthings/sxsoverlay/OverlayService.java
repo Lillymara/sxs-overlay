@@ -35,7 +35,16 @@ import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import java.io.ByteArrayOutputStream;
 import java.nio.ByteBuffer;
+import org.json.JSONArray;
 import org.json.JSONObject;
+import android.graphics.Rect;
+import com.google.android.gms.tasks.Tasks;
+import com.google.mlkit.vision.common.InputImage;
+import com.google.mlkit.vision.text.Text;
+import com.google.mlkit.vision.text.TextRecognition;
+import com.google.mlkit.vision.text.TextRecognizer;
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
+import java.util.concurrent.TimeUnit;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
@@ -82,6 +91,10 @@ public class OverlayService extends Service {
     private VirtualDisplay display;
     private ImageReader reader;
     private boolean capturing;
+    /** This capture also reads the screen's words (captureText), for the page to find the Skill screen's tabs. */
+    private boolean wantText;
+    /** Android's text reader (ML Kit, through Google Play services), made on first use. */
+    private TextRecognizer textReader;
     private boolean wasTall;
 
     private WindowManager wm;
@@ -136,6 +149,8 @@ public class OverlayService extends Service {
         pendingFiles = null;
         main.removeCallbacksAndMessages(null);
         releaseProjection();
+        if (textReader != null) textReader.close();
+        textReader = null;
         removeQuietly(bubble);
         removeQuietly(closeTarget);
         if (panelShown) removeQuietly(panel);
@@ -238,13 +253,26 @@ public class OverlayService extends Service {
             main.post(() -> {
                 String url = web == null ? null : web.getUrl();
                 String host = url == null ? null : Uri.parse(url).getHost();
-                if (SITE_HOST.equals(host)) requestCapture();
+                if (SITE_HOST.equals(host)) requestCapture(false);
+            });
+        }
+
+        /**
+         * capture() that also reads the screen's words on the phone (Android's text reader), sent with the
+         * picture as {words: [{t, x0, y0, x1, y1}], width}. Only the Skill screen pages ask for it.
+         */
+        @JavascriptInterface
+        public void captureText() {
+            main.post(() -> {
+                String url = web == null ? null : web.getUrl();
+                String host = url == null ? null : Uri.parse(url).getHost();
+                if (SITE_HOST.equals(host)) requestCapture(true);
             });
         }
 
         @JavascriptInterface
         public int version() {
-            return 4;
+            return 5;
         }
 
         /**
@@ -337,9 +365,10 @@ public class OverlayService extends Service {
         }
     }
 
-    private void requestCapture() {
+    private void requestCapture(boolean text) {
         if (capturing) return;
         capturing = true;
+        wantText = text;
         setOverlaysHidden(true);
         if (projection != null) {
             // Give the window manager a moment to take the bubble and panel off the screen.
@@ -436,8 +465,11 @@ public class OverlayService extends Service {
             return;
         }
         final Bitmap shot = bmp;
+        final boolean text = wantText;
+        final int width = shot.getWidth();
         new Thread(() -> {
             String data = null;
+            JSONArray words = text ? readWords(shot) : null;
             try {
                 ByteArrayOutputStream out = new ByteArrayOutputStream(1 << 20);
                 // JPEG like the phone's own screenshots: a fraction of a PNG's size, which matters
@@ -449,7 +481,8 @@ public class OverlayService extends Service {
                 shot.recycle();
             }
             final String result = data;
-            main.post(() -> finishCapture(result, result == null ? "The screen couldn't be read (out of memory). Try again." : null));
+            final JSONArray found = words;
+            main.post(() -> finishCapture(result, result == null ? "The screen couldn't be read (out of memory). Try again." : null, found, width));
         }, "sxs-shot").start();
     }
 
@@ -477,8 +510,35 @@ public class OverlayService extends Service {
         return exact;
     }
 
-    /** Shows the overlay again and tells the page: {image: data URL} or {error: message}. */
+    /**
+     * The screen's words, read on the phone by Android's text reader: each word and its box in the
+     * picture's pixels. Null if the reader isn't available (no Google Play services, its model still
+     * downloading) or takes too long; the page then reads the picture itself.
+     */
+    private JSONArray readWords(Bitmap shot) {
+        try {
+            if (textReader == null) textReader = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
+            Text found = Tasks.await(textReader.process(InputImage.fromBitmap(shot, 0)), 4, TimeUnit.SECONDS);
+            JSONArray words = new JSONArray();
+            for (Text.TextBlock block : found.getTextBlocks())
+                for (Text.Line line : block.getLines())
+                    for (Text.Element word : line.getElements()) {
+                        Rect box = word.getBoundingBox();
+                        if (box == null) continue;
+                        words.put(new JSONObject().put("t", word.getText()).put("x0", box.left).put("y0", box.top).put("x1", box.right).put("y1", box.bottom));
+                    }
+            return words;
+        } catch (Exception | LinkageError e) {
+            return null;
+        }
+    }
+
     private void finishCapture(String image, String error) {
+        finishCapture(image, error, null, 0);
+    }
+
+    /** Shows the overlay again and tells the page: {image: data URL} (with {words, width} when read) or {error: message}. */
+    private void finishCapture(String image, String error, JSONArray words, int width) {
         capturing = false;
         setOverlaysHidden(false);
         if (web == null) return;
@@ -486,6 +546,7 @@ public class OverlayService extends Service {
             JSONObject detail = new JSONObject();
             if (image != null) detail.put("image", image);
             else detail.put("error", error);
+            if (image != null && words != null) detail.put("words", words).put("width", width);
             web.evaluateJavascript("window.dispatchEvent(new CustomEvent('sxs-overlay-shot',{detail:" + detail + "}))", null);
         } catch (Exception ignored) {
         }

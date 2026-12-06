@@ -28,6 +28,8 @@
             android:excludeFromRecents="true" android:taskAffinity="" />
         <activity android:name=".CaptureActivity" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar"
             android:excludeFromRecents="true" android:taskAffinity="" />
+        <!-- Ask Google Play services to fetch the text reader's model when the app installs. -->
+        <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="ocr" />
         <service android:name=".OverlayService" android:exported="false" android:foregroundServiceType="specialUse|mediaProjection">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Floating bubble that shows the user's game tools over other apps" />
         </service>

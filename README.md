@@ -33,6 +33,10 @@ Unofficial fan tool by LM Things. Not made by or affiliated with the game's deve
   - *Choose screenshots* opens your phone's photo picker.
   - *Read the game screen* (only in this app) reads the screen behind the panel directly, so you don't need to save
     screenshots. The panel hides for a moment while it reads.
+  - **Faster loadout reading** (0.4.4): on the Loadouts page and Follow along's ↻, the app reads the Skill screen's
+    words with Android's own text reader (Google's ML Kit, part of Google Play services) and sends them with the
+    picture. That finds the Skill screen's tabs in a fraction of a second instead of the page's slower reader; the
+    skill icons are still matched by the page. Without Google Play services the page reads the screen as before.
 - **Alarms**: the Cart Upgrade Timer and the Level Timer can set a phone alarm (for when you'll have the materials for
   your next Cart upgrade, or reach your next level). It rings as a notification even when the bubble is stopped or the
   phone is asleep, and tapping it opens the game. Alarms survive a restart. Pick from 8 sounds: six made for this app
@@ -112,16 +116,20 @@ any other key over this app.
 | Alarms and reminders, run at startup | So an alarm you set on the site rings on time, and is set again after the phone restarts. |
 | See the apps on your home screen | Only to find Sword x Staff by its name, so tapping an alarm opens the game. Nothing about your apps is stored or sent anywhere. |
 | Screen capture (asked only when you tap *Read the game screen*) | To read the game screen. Android asks first, every bubble session, and shows a screen-sharing indicator while it's on. |
+| Network state (added by Google's text reader, 0.4.4) | Google Play services' text reader uses it to send its usage statistics only when you're online. The app itself doesn't use it. |
 
 It does **not** ask for contacts, location, microphone, camera, storage, accessibility, or your game account. Photos
 you pick are only those you choose in Android's photo picker.
 
-**Your screenshots stay on your phone.** Screens are read on your phone by the web page's built-in text reader. They
-aren't uploaded anywhere. The panel only loads sxs.lmthings.com; other links open in your normal browser.
+**Your screenshots stay on your phone.** Screens are read on your phone by the web page's built-in text reader and,
+for the Skill screen (0.4.4), by Android's text reader (Google's ML Kit in Google Play services), which also runs on
+the phone. They aren't uploaded anywhere. ML Kit does send Google usage statistics (like your device model, the app's
+name and version, and how long reading took), never the picture or its text. The panel only loads sxs.lmthings.com; other links open in your normal browser.
 
 ### Read or build the code yourself
 
-It's all here: about 1,000 lines of plain Java with no third-party libraries. The interesting parts are
+It's all here: about 1,000 lines of plain Java. Its one library (0.4.4) is Google's ML Kit text recognition, through
+Google Play services, for reading the Skill screen; everything else is plain Android. The interesting parts are
 [`OverlayService.java`](app/src/main/java/com/lmthings/sxsoverlay/OverlayService.java) (bubble, panel, screen reading)
 and the [manifest](app/src/main/AndroidManifest.xml) (every permission it asks for).
 

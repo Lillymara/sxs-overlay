@@ -3,9 +3,15 @@ android {
     namespace 'com.lmthings.sxsoverlay'
     compileSdk 35
     buildToolsVersion '35.0.0'
-    defaultConfig { applicationId 'com.lmthings.sxsoverlay'; minSdk 26; targetSdk 35; versionCode 8; versionName '0.4.3' }
+    defaultConfig { applicationId 'com.lmthings.sxsoverlay'; minSdk 26; targetSdk 35; versionCode 9; versionName '0.4.4' }
     // Release builds are signed with the same key as the earlier debug builds, so they install over them.
     lint { checkReleaseBuilds false }
     buildTypes { release { signingConfig signingConfigs.debug; minifyEnabled false } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+
+// Android's text reader (ML Kit, through Google Play services): reads the Skill screen's tab names on the
+// phone, so the page doesn't have to. The model comes with Play services, so the app stays small.
+dependencies {
+    implementation 'com.google.android.gms:play-services-mlkit-text-recognition:19.0.1'
 }
