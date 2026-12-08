@@ -93,6 +93,8 @@ public class OverlayService extends Service {
     private boolean capturing;
     /** This capture also reads the screen's words (captureText), for the page to find the Skill screen's tabs. */
     private boolean wantText;
+    /** This read is using a permission granted for an earlier read (it can stop sending pictures without saying so). */
+    private boolean reusedGrant;
     /** Android's text reader (ML Kit, through Google Play services), made on first use. */
     private TextRecognizer textReader;
     private boolean wasTall;
@@ -370,16 +372,33 @@ public class OverlayService extends Service {
         capturing = true;
         wantText = text;
         setOverlaysHidden(true);
+        reusedGrant = projection != null;
         if (projection != null) {
             // Give the window manager a moment to take the bubble and panel off the screen.
             main.postDelayed(this::grabFrame, 150);
             return;
         }
+        askConsent();
+    }
+
+    private void askConsent() {
         try {
             startActivity(new Intent(this, CaptureActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION));
         } catch (Exception e) {
             finishCapture(null, "Android wouldn't open the screen-reading prompt.");
         }
+    }
+
+    /**
+     * The permission from an earlier read gave no picture (it can go quiet, e.g. after the phone was
+     * screen recorded over USB, while Android still shows it as sharing): drop it and ask for a new one.
+     */
+    private void askAgain() {
+        reusedGrant = false;
+        capturing = false; // so dropping the old permission doesn't end this read as a failure
+        releaseProjection();
+        capturing = true;
+        askConsent();
     }
 
     /** From CaptureActivity: the answer to Android's "start recording or casting?" prompt. */
@@ -393,12 +412,16 @@ public class OverlayService extends Service {
             try {
                 startInForeground(true);
                 MediaProjectionManager mpm = getSystemService(MediaProjectionManager.class);
-                projection = mpm.getMediaProjection(result, data);
-                projection.registerCallback(new MediaProjection.Callback() {
+                final MediaProjection granted = mpm.getMediaProjection(result, data);
+                projection = granted;
+                granted.registerCallback(new MediaProjection.Callback() {
                     @Override
                     public void onStop() {
                         // Stopped from the status bar, or the screen locked: ask again next time.
-                        main.post(OverlayService.this::releaseProjection);
+                        // (Only for this permission: an older one being dropped mustn't end a newer one.)
+                        main.post(() -> {
+                            if (projection == granted) releaseProjection();
+                        });
                     }
                 }, main);
                 DisplayMetrics m = screen();
@@ -445,7 +468,8 @@ public class OverlayService extends Service {
             if (SystemClock.uptimeMillis() < until) main.postDelayed(() -> takeLatest(until), 100);
             else {
                 stopFrames();
-                finishCapture(null, "The screen didn't come through. Try again.");
+                if (reusedGrant) askAgain();
+                else finishCapture(null, "The screen didn't come through. Try again.");
             }
             return;
         }
