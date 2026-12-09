@@ -1054,6 +1054,9 @@ public class OverlayService extends Service {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setTextZoom(100);
+        // The panels are small and fixed-size: no zooming, or stray pinches and double taps (dragging the
+        // timers bar) enlarge the page a little at a time until it no longer fits.
+        s.setSupportZoom(false);
         // The full version (e.g. SxSOverlay/0.4.0), so the site can tell when a newer app is out.
         String version = "0";
         try {
