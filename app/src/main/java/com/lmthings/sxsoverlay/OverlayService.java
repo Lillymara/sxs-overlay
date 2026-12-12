@@ -117,6 +117,8 @@ public class OverlayService extends Service {
     private int stripDp;
     /** The strip is a bar you can drag up and down (Timers), not pinned to the top (Follow along). */
     private boolean barMode;
+    /** Bridge.barHole()'s answer, worked out on the main thread whenever the bar is placed. */
+    private volatile String barHoleJson = "";
     /** The bar's drag handle, down its left edge; only shown in bar mode. */
     private View barGrip;
     private LinearLayout panelCol;
@@ -296,6 +298,17 @@ public class OverlayService extends Service {
         public void setBar(int heightDp) {
             if (!onSite) return;
             main.post(() -> setStripMode(Math.max(0, Math.min(heightDp, 200)), true));
+        }
+
+        /**
+         * Where the camera hole is while the timers bar sits at the very top of the screen, as
+         * {"l":…,"r":…,"b":…} in the page's pixels, so the page keeps its text beside it; "" when the
+         * bar isn't at the top (or the phone has no hole there). The page hears "sxs-bar-hole" when it
+         * changes (app 0.4.6+).
+         */
+        @JavascriptInterface
+        public String barHole() {
+            return onSite ? barHoleJson : "";
         }
 
         /** Tucks the panel away, back to the bubble. */
@@ -634,6 +647,43 @@ public class OverlayService extends Service {
         return bottom + dp(2);
     }
 
+    /** How far in from the side the screen's rounded top corners stop cutting into a bar at the top. */
+    private int cornerInset() {
+        if (Build.VERSION.SDK_INT < 31) return dp(12);
+        int r = 0;
+        android.view.RoundedCorner[] cs = {
+            wm.getDefaultDisplay().getRoundedCorner(android.view.RoundedCorner.POSITION_TOP_LEFT),
+            wm.getDefaultDisplay().getRoundedCorner(android.view.RoundedCorner.POSITION_TOP_RIGHT)
+        };
+        for (android.view.RoundedCorner c : cs) if (c != null) r = Math.max(r, c.getRadius());
+        // A bar's text starts about a third of the way into a corner of that size.
+        return Math.round(r * 0.3f);
+    }
+
+    /** Works out Bridge.barHole() for the bar as just placed, and tells the page when it changed. */
+    private void updateBarHole(boolean top) {
+        String json = "";
+        if (top && Build.VERSION.SDK_INT >= 29) {
+            DisplayMetrics m = screen();
+            android.view.DisplayCutout c = wm.getDefaultDisplay().getCutout();
+            float density = getResources().getDisplayMetrics().density;
+            // The page starts after the panel's left edge and the bar's handle.
+            int pageX = panelLp.x + dp(22);
+            if (c != null)
+                for (android.graphics.Rect r : c.getBoundingRects())
+                    if (r.top < m.heightPixels / 4 && r.height() < m.heightPixels / 4 && r.width() < m.widthPixels / 2) {
+                        json = "{\"l\":" + Math.round((r.left - pageX) / density) + ",\"r\":" + Math.round((r.right - pageX) / density)
+                            + ",\"b\":" + Math.round(r.bottom / density) + "}";
+                        break;
+                    }
+            // No hole the phone tells us about: still at the top, with no gap to leave.
+            if (json.isEmpty()) json = "{\"l\":0,\"r\":0,\"b\":0}";
+        }
+        if (json.equals(barHoleJson)) return;
+        barHoleJson = json;
+        if (web != null) web.evaluateJavascript("window.dispatchEvent(new Event('sxs-bar-hole'))", null);
+    }
+
     /** Small enough to fit inside the empty strip on phones. */
     private int bubbleSize() {
         DisplayMetrics m = screen();
@@ -946,6 +996,7 @@ public class OverlayService extends Service {
         if (stripDp > 0) {
             stripDp = 0;
             barMode = false;
+            barHoleJson = "";
             if (panelHead != null) panelHead.setVisibility(View.VISIBLE);
             if (barGrip != null) barGrip.setVisibility(View.GONE);
             if (panelCol != null) {
@@ -998,10 +1049,14 @@ public class OverlayService extends Service {
                     startY = panelLp.y;
                 } else if (e.getActionMasked() == MotionEvent.ACTION_MOVE) {
                     DisplayMetrics m = screen();
-                    panelLp.y = Math.max(topSafe(), Math.min(m.heightPixels - panelLp.height, startY + Math.round(e.getRawY() - downY)));
+                    // Up to the very top of the screen: past the camera line it snaps there when let go.
+                    panelLp.y = Math.max(0, Math.min(m.heightPixels - panelLp.height, startY + Math.round(e.getRawY() - downY)));
                     wm.updateViewLayout(panel, panelLp);
-                } else if (e.getActionMasked() == MotionEvent.ACTION_UP) {
-                    prefs.edit().putInt("bary", panelLp.y).apply();
+                } else if (e.getActionMasked() == MotionEvent.ACTION_UP || e.getActionMasked() == MotionEvent.ACTION_CANCEL) {
+                    int y = panelLp.y < topSafe() ? 0 : panelLp.y;
+                    prefs.edit().putInt("bary", y).apply();
+                    sizePanel();
+                    wm.updateViewLayout(panel, panelLp);
                 }
                 return true;
             }
@@ -1129,14 +1184,20 @@ public class OverlayService extends Service {
         }
         DisplayMetrics m = screen();
         if (stripDp > 0) {
-            panelLp.width = m.widthPixels - dp(8);
             panelLp.height = dp(stripDp);
-            panelLp.x = dp(4);
-            // Below the camera cut-out: many phones have a camera hole at the top middle.
+            // Below the camera cut-out: many phones have a camera hole at the top middle. The timers
+            // bar can also sit at the very top, beside the hole; the page keeps its text clear of it.
             int safe = topSafe();
-            panelLp.y = barMode ? Math.max(safe, Math.min(prefs.getInt("bary", safe), m.heightPixels - panelLp.height)) : safe;
+            boolean top = barMode && prefs.getInt("bary", safe) < safe;
+            // At the top, clear of the screen's rounded corners.
+            int inset = top ? Math.max(dp(4), cornerInset()) : dp(4);
+            panelLp.width = m.widthPixels - 2 * inset;
+            panelLp.x = inset;
+            panelLp.y = top ? 0 : barMode ? Math.max(safe, Math.min(prefs.getInt("bary", safe), m.heightPixels - panelLp.height)) : safe;
+            updateBarHole(top);
             return;
         }
+        updateBarHole(false);
         boolean landscape = m.widthPixels > m.heightPixels;
         if (landscape) {
             panelLp.width = Math.min(m.widthPixels - dp(70), Math.max(dp(380), Math.round(m.widthPixels * 0.5f)));
