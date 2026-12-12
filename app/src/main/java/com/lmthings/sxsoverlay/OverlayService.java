@@ -117,6 +117,8 @@ public class OverlayService extends Service {
     private int stripDp;
     /** The strip is a bar you can drag up and down (Timers), not pinned to the top (Follow along). */
     private boolean barMode;
+    /** The Follow along strip sits at the very top of the screen, beside the camera hole (setTopStrip). */
+    private boolean stripTop;
     /** Bridge.barHole()'s answer, worked out on the main thread whenever the bar is placed. */
     private volatile String barHoleJson = "";
     /** The bar's drag handle, down its left edge; only shown in bar mode. */
@@ -287,7 +289,18 @@ public class OverlayService extends Service {
         @JavascriptInterface
         public void setStrip(int heightDp) {
             if (!onSite) return;
-            main.post(() -> setStripMode(Math.max(0, Math.min(heightDp, 300)), false));
+            main.post(() -> setStripMode(Math.max(0, Math.min(heightDp, 300)), false, false));
+        }
+
+        /**
+         * Follow along, at the very top of the screen beside the camera hole (app 0.4.7+): like
+         * setStrip, but the strip starts at the top edge, clear of the rounded corners, and barHole()
+         * says where the hole is so the page keeps its text beside it.
+         */
+        @JavascriptInterface
+        public void setTopStrip(int heightDp) {
+            if (!onSite) return;
+            main.post(() -> setStripMode(Math.max(0, Math.min(heightDp, 300)), false, true));
         }
 
         /**
@@ -297,11 +310,11 @@ public class OverlayService extends Service {
         @JavascriptInterface
         public void setBar(int heightDp) {
             if (!onSite) return;
-            main.post(() -> setStripMode(Math.max(0, Math.min(heightDp, 200)), true));
+            main.post(() -> setStripMode(Math.max(0, Math.min(heightDp, 200)), true, false));
         }
 
         /**
-         * Where the camera hole is while the timers bar sits at the very top of the screen, as
+         * Where the camera hole is while the timers bar (or, from 0.4.7, the setTopStrip strip) sits at the very top of the screen, as
          * {"l":…,"r":…,"b":…} in the page's pixels, so the page keeps its text beside it; "" when the
          * bar isn't at the top (or the phone has no hole there). The page hears "sxs-bar-hole" when it
          * changes (app 0.4.6+).
@@ -667,8 +680,8 @@ public class OverlayService extends Service {
             DisplayMetrics m = screen();
             android.view.DisplayCutout c = wm.getDefaultDisplay().getCutout();
             float density = getResources().getDisplayMetrics().density;
-            // The page starts after the panel's left edge and the bar's handle.
-            int pageX = panelLp.x + dp(22);
+            // The page starts after the panel's left edge (and the bar's handle, in bar mode).
+            int pageX = panelLp.x + (barMode ? dp(22) : 0);
             if (c != null)
                 for (android.graphics.Rect r : c.getBoundingRects())
                     if (r.top < m.heightPixels / 4 && r.height() < m.heightPixels / 4 && r.width() < m.widthPixels / 2) {
@@ -974,10 +987,11 @@ public class OverlayService extends Service {
         wm.addView(bubble, bubbleLp);
     }
 
-    private void setStripMode(int dp, boolean bar) {
-        if (!panelShown || (dp == stripDp && (dp == 0 || bar == barMode))) return;
+    private void setStripMode(int dp, boolean bar, boolean top) {
+        if (!panelShown || (dp == stripDp && (dp == 0 || (bar == barMode && top == stripTop)))) return;
         stripDp = dp;
         barMode = dp > 0 && bar;
+        stripTop = dp > 0 && !bar && top;
         if (panelHead != null) panelHead.setVisibility(dp > 0 ? View.GONE : View.VISIBLE);
         if (barGrip != null) barGrip.setVisibility(barMode ? View.VISIBLE : View.GONE);
         if (panelCol != null) {
@@ -996,6 +1010,7 @@ public class OverlayService extends Service {
         if (stripDp > 0) {
             stripDp = 0;
             barMode = false;
+            stripTop = false;
             barHoleJson = "";
             if (panelHead != null) panelHead.setVisibility(View.VISIBLE);
             if (barGrip != null) barGrip.setVisibility(View.GONE);
@@ -1125,7 +1140,7 @@ public class OverlayService extends Service {
             public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
                 onSite = url != null && SITE_HOST.equals(Uri.parse(url).getHost());
                 // A new page starts with the full panel; it asks for the strip again if it wants it.
-                setStripMode(0, false);
+                setStripMode(0, false, false);
             }
 
             @Override
@@ -1188,7 +1203,7 @@ public class OverlayService extends Service {
             // Below the camera cut-out: many phones have a camera hole at the top middle. The timers
             // bar can also sit at the very top, beside the hole; the page keeps its text clear of it.
             int safe = topSafe();
-            boolean top = barMode && prefs.getInt("bary", safe) < safe;
+            boolean top = barMode ? prefs.getInt("bary", safe) < safe : stripTop;
             // At the top, clear of the screen's rounded corners.
             int inset = top ? Math.max(dp(4), cornerInset()) : dp(4);
             panelLp.width = m.widthPixels - 2 * inset;
