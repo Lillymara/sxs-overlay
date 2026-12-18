@@ -6,6 +6,14 @@ android {
     defaultConfig { applicationId 'com.lmthings.sxsoverlay'; minSdk 26; targetSdk 35; versionCode 12; versionName '0.4.7' }
     // Release builds are signed with the same key as the earlier debug builds, so they install over them.
     lint { checkReleaseBuilds false }
+    buildFeatures { buildConfig true }
+    // full: the release everyone gets, with Google's faster text reader. foss: no Google code at all (for F-Droid);
+    // the page reads screens itself and F-Droid handles updates. Both share the app id, so one installs over the other.
+    flavorDimensions 'reader'
+    productFlavors {
+        full { dimension 'reader'; buildConfigField 'boolean', 'UPDATE_CHECK', 'true' }
+        foss { dimension 'reader'; buildConfigField 'boolean', 'UPDATE_CHECK', 'false' }
+    }
     buildTypes { release { signingConfig signingConfigs.debug; minifyEnabled false } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
@@ -13,5 +21,5 @@ android {
 // Android's text reader (ML Kit, through Google Play services): reads the Skill screen's tab names on the
 // phone, so the page doesn't have to. The model comes with Play services, so the app stays small.
 dependencies {
-    implementation 'com.google.android.gms:play-services-mlkit-text-recognition:19.0.1'
+    fullImplementation 'com.google.android.gms:play-services-mlkit-text-recognition:19.0.1'
 }

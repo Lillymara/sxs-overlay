@@ -37,14 +37,6 @@ import java.io.ByteArrayOutputStream;
 import java.nio.ByteBuffer;
 import org.json.JSONArray;
 import org.json.JSONObject;
-import android.graphics.Rect;
-import com.google.android.gms.tasks.Tasks;
-import com.google.mlkit.vision.common.InputImage;
-import com.google.mlkit.vision.text.Text;
-import com.google.mlkit.vision.text.TextRecognition;
-import com.google.mlkit.vision.text.TextRecognizer;
-import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
-import java.util.concurrent.TimeUnit;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
@@ -96,7 +88,7 @@ public class OverlayService extends Service {
     /** This read is using a permission granted for an earlier read (it can stop sending pictures without saying so). */
     private boolean reusedGrant;
     /** Android's text reader (ML Kit, through Google Play services), made on first use. */
-    private TextRecognizer textReader;
+    private final TextReader textReader = new TextReader();
     private boolean wasTall;
 
     private WindowManager wm;
@@ -155,8 +147,7 @@ public class OverlayService extends Service {
         pendingFiles = null;
         main.removeCallbacksAndMessages(null);
         releaseProjection();
-        if (textReader != null) textReader.close();
-        textReader = null;
+        textReader.close();
         removeQuietly(bubble);
         removeQuietly(closeTarget);
         if (panelShown) removeQuietly(panel);
@@ -566,21 +557,7 @@ public class OverlayService extends Service {
      * downloading) or takes too long; the page then reads the picture itself.
      */
     private JSONArray readWords(Bitmap shot) {
-        try {
-            if (textReader == null) textReader = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
-            Text found = Tasks.await(textReader.process(InputImage.fromBitmap(shot, 0)), 4, TimeUnit.SECONDS);
-            JSONArray words = new JSONArray();
-            for (Text.TextBlock block : found.getTextBlocks())
-                for (Text.Line line : block.getLines())
-                    for (Text.Element word : line.getElements()) {
-                        Rect box = word.getBoundingBox();
-                        if (box == null) continue;
-                        words.put(new JSONObject().put("t", word.getText()).put("x0", box.left).put("y0", box.top).put("x1", box.right).put("y1", box.bottom));
-                    }
-            return words;
-        } catch (Exception | LinkageError e) {
-            return null;
-        }
+        return textReader.read(shot);
     }
 
     private void finishCapture(String image, String error) {
@@ -896,6 +873,7 @@ public class OverlayService extends Service {
      * opens the download page, once per version (the panel also shows the site's note about it).
      */
     private void checkForUpdate() {
+        if (!BuildConfig.UPDATE_CHECK) return; // F-Droid updates the foss build itself
         long now = System.currentTimeMillis();
         if (now - prefs.getLong("updateChecked", 0) < 6 * 3_600_000L) return;
         // Counted from now; a failed check tries again in an hour instead.

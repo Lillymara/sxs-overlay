@@ -35,32 +35,38 @@ jobs:
 
       - name: Build
         run: |
-          gradle --no-daemon assembleRelease
+          gradle --no-daemon assembleFullRelease assembleFossRelease
           VERSION=$(grep -oP "versionName '\K[^']+" app/build.gradle)
-          APK=SxS-Overlay-$VERSION.apk
-          cp app/build/outputs/apk/release/app-release.apk "$APK"
-          echo "VERSION=$VERSION" >> "$GITHUB_ENV"; echo "APK=$APK" >> "$GITHUB_ENV"
+          APK=SxS-Overlay-$VERSION.apk; FOSS=SxS-Overlay-$VERSION-foss.apk
+          cp app/build/outputs/apk/full/release/app-full-release.apk "$APK"
+          cp app/build/outputs/apk/foss/release/app-foss-release.apk "$FOSS"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"; echo "APK=$APK" >> "$GITHUB_ENV"; echo "FOSS=$FOSS" >> "$GITHUB_ENV"
 
       - name: Check the signing certificate
         run: |
-          CERT=$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$APK" | grep -oP 'SHA-256 digest: \K\w+' | head -1)
-          echo "Certificate SHA-256: $CERT"
-          [ "$CERT" = 3d72ba387a5b2bbc5a715846a78f7e692d24765c7e24c92357535ce69bc724f7 ] || { echo "::error::Signed with the wrong key"; exit 1; }
+          for f in "$APK" "$FOSS"; do
+            CERT=$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$f" | grep -oP 'SHA-256 digest: \K\w+' | head -1)
+            echo "$f certificate SHA-256: $CERT"
+            [ "$CERT" = 3d72ba387a5b2bbc5a715846a78f7e692d24765c7e24c92357535ce69bc724f7 ] || { echo "::error::$f is signed with the wrong key"; exit 1; }
+          done
+          # The foss build must have no Google code.
+          ! unzip -p "$FOSS" 'classes*.dex' | grep -aq 'Lcom/google/' || { echo "::error::$FOSS contains Google code"; exit 1; }
           echo "SHA256=$(sha256sum "$APK" | cut -d' ' -f1)" >> "$GITHUB_ENV"
+          echo "FOSS_SHA256=$(sha256sum "$FOSS" | cut -d' ' -f1)" >> "$GITHUB_ENV"
 
       - uses: actions/attest-build-provenance@v2
-        with: { subject-path: '${{ env.APK }}' }
+        with: { subject-path: "${{ env.APK }}\n${{ env.FOSS }}" }
 
       - uses: actions/upload-artifact@v4
         if: github.ref_type != 'tag'
-        with: { name: '${{ env.APK }}', path: '${{ env.APK }}' }
+        with: { name: 'SxS-Overlay-${{ env.VERSION }}', path: "${{ env.APK }}\n${{ env.FOSS }}" }
 
       - name: Draft release
         if: github.ref_type == 'tag'
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           cat > notes.md <<EOF
-          **Download:** \`$APK\` below. Install steps are in the [README](https://github.com/${{ github.repository }}#install). It installs over any earlier version.
+          **Download:** \`$APK\` below. \`$FOSS\` is the same app with no Google code: it reads the Skill screen a little slower and doesn't check for updates. Install steps are in the [README](https://github.com/${{ github.repository }}#install). It installs over any earlier version.
 
           ## What's new
           - (write this)
@@ -70,8 +76,8 @@ jobs:
 
           ## Safety check
           - Built on GitHub from this tag's code: [build log](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}). Check it yourself with \`gh attestation verify $APK --repo ${{ github.repository }}\`
-          - APK SHA-256: \`$SHA256\`
+          - APK SHA-256: \`$SHA256\` (foss: \`$FOSS_SHA256\`)
           - Signing certificate SHA-256: \`3d72ba387a5b2bbc5a715846a78f7e692d24765c7e24c92357535ce69bc724f7\` (same as every earlier release)
-          - VirusTotal: [scan](https://www.virustotal.com/gui/file/$SHA256/detection)
+          - VirusTotal: [scan](https://www.virustotal.com/gui/file/$SHA256/detection), [foss](https://www.virustotal.com/gui/file/$FOSS_SHA256/detection)
           EOF
-          gh release create "$GITHUB_REF_NAME" "$APK" --draft --title "SxS Overlay $VERSION" --notes-file notes.md
+          gh release create "$GITHUB_REF_NAME" "$APK" "$FOSS" --draft --title "SxS Overlay $VERSION" --notes-file notes.md

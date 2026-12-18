@@ -145,13 +145,20 @@ page (see *Faster loadout reading* above). The panel only loads sxs.lmthings.com
 
 ### Read or build the code yourself
 
-It's all here: about 1,000 lines of plain Java. Its one library (0.4.4) is Google's ML Kit text recognition, through
+It's all here, under the [MIT licence](LICENSE): about 2,000 lines of plain Java. Its one library (0.4.4) is Google's ML Kit text recognition, through
 Google Play services, for reading the Skill screen; everything else is plain Android. The interesting parts are
 [`OverlayService.java`](app/src/main/java/com/lmthings/sxsoverlay/OverlayService.java) (bubble, panel, screen reading)
 and the [manifest](app/src/main/AndroidManifest.xml) (every permission it asks for).
 
 To build it, install JDK 17+ and the Android SDK (platform 35, build tools 35.0.0), then run `gradle assembleRelease`
-with Gradle 8.9. The APK is written to `app/build/outputs/apk/release/`. A build from source is signed with *your*
+with Gradle 8.9. That builds two versions:
+
+- `app/build/outputs/apk/full/release/`: the normal app.
+- `app/build/outputs/apk/foss/release/`: the same app with no Google code at all (no ML Kit). The page reads the
+  Skill screen itself, a little slower, and the app doesn't check GitHub for updates. Each release has it as
+  `SxS-Overlay-x.y.z-foss.apk`, and it installs over the normal app (and back).
+
+`gradle assembleFullRelease` or `gradle assembleFossRelease` builds just one. A build from source is signed with *your*
 key, so it won't match the fingerprints above and can't update the released app.
 
 ## Making a release
