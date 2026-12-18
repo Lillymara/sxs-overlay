@@ -1,0 +1,77 @@
+# Builds the APK on GitHub from the public code, signs it with the release key, and records a build attestation,
+# so anyone can check that a release APK was built from this repository:
+#   gh attestation verify SxS-Overlay-x.y.z.apk --repo Lillymara/sxs-overlay
+# Push a tag (v0.4.8) to make a draft release with the APK; Run workflow (no tag) only builds it, as an artifact.
+name: Release APK
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: android-actions/setup-android@v3
+        with: { packages: 'platforms;android-35 build-tools;35.0.0' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.9' }
+
+      # Releases are signed with the key in ~/.android/debug.keystore (see app/build.gradle).
+      # Without the secret Gradle would make a new key, and that APK couldn't update anyone's app, so stop instead.
+      - name: Signing key
+        env: { KEYSTORE_B64: '${{ secrets.SIGNING_KEYSTORE_B64 }}' }
+        run: |
+          [ -n "$KEYSTORE_B64" ] || { echo "::error::Add the SIGNING_KEYSTORE_B64 secret (see README, Releases)"; exit 1; }
+          mkdir -p ~/.android && echo "$KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
+
+      - name: Build
+        run: |
+          gradle --no-daemon assembleRelease
+          VERSION=$(grep -oP "versionName '\K[^']+" app/build.gradle)
+          APK=SxS-Overlay-$VERSION.apk
+          cp app/build/outputs/apk/release/app-release.apk "$APK"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"; echo "APK=$APK" >> "$GITHUB_ENV"
+
+      - name: Check the signing certificate
+        run: |
+          CERT=$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$APK" | grep -oP 'SHA-256 digest: \K\w+' | head -1)
+          echo "Certificate SHA-256: $CERT"
+          [ "$CERT" = 3d72ba387a5b2bbc5a715846a78f7e692d24765c7e24c92357535ce69bc724f7 ] || { echo "::error::Signed with the wrong key"; exit 1; }
+          echo "SHA256=$(sha256sum "$APK" | cut -d' ' -f1)" >> "$GITHUB_ENV"
+
+      - uses: actions/attest-build-provenance@v2
+        with: { subject-path: '${{ env.APK }}' }
+
+      - uses: actions/upload-artifact@v4
+        if: github.ref_type != 'tag'
+        with: { name: '${{ env.APK }}', path: '${{ env.APK }}' }
+
+      - name: Draft release
+        if: github.ref_type == 'tag'
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          cat > notes.md <<EOF
+          **Download:** \`$APK\` below. Install steps are in the [README](https://github.com/${{ github.repository }}#install). It installs over any earlier version.
+
+          ## What's new
+          - (write this)
+
+          ## Permissions
+          No new permissions.
+
+          ## Safety check
+          - Built on GitHub from this tag's code: [build log](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}). Check it yourself with \`gh attestation verify $APK --repo ${{ github.repository }}\`
+          - APK SHA-256: \`$SHA256\`
+          - Signing certificate SHA-256: \`3d72ba387a5b2bbc5a715846a78f7e692d24765c7e24c92357535ce69bc724f7\` (same as every earlier release)
+          - VirusTotal: [scan](https://www.virustotal.com/gui/file/$SHA256/detection)
+          EOF
+          gh release create "$GITHUB_REF_NAME" "$APK" --draft --title "SxS Overlay $VERSION" --notes-file notes.md

@@ -75,7 +75,7 @@ You don't have to take our word for it. Here's how to check.
 
 ### VirusTotal scan
 
-The 0.4.0 APK (the latest release) was scanned by [VirusTotal](https://www.virustotal.com/), which runs it through
+The 0.4.0 APK was scanned by [VirusTotal](https://www.virustotal.com/), which runs it through
 dozens of antivirus engines.
 
 | | |
@@ -91,6 +91,20 @@ Earlier releases: [0.3.0](https://www.virustotal.com/gui/file/b4b30e6124f639c002
 (scanned 29 November 2026) and
 [0.2.0](https://www.virustotal.com/gui/file/13bc7684c8c9efb156f4d55b510abea4530dff2bdc2987d1e64c636cf18b2131/detection)
 (0 of 65 engines, 23 November 2026).
+
+Each release's notes link its own VirusTotal report and give its SHA-256 fingerprint.
+
+### Built on GitHub, from this code
+
+From 0.4.8, release APKs are built by GitHub from the public code (the [Release APK](.github/workflows/release.yml)
+workflow), not on anyone's PC. GitHub signs a record of which code and build made each APK. To check yours, install
+the [GitHub CLI](https://cli.github.com/) and run:
+
+```
+gh attestation verify SxS-Overlay-0.4.8.apk --repo Lillymara/sxs-overlay
+```
+
+It names the exact commit the APK was built from. If anyone changed the file, it fails.
 
 ### Check that your download is the scanned file
 
@@ -139,3 +153,16 @@ and the [manifest](app/src/main/AndroidManifest.xml) (every permission it asks f
 To build it, install JDK 17+ and the Android SDK (platform 35, build tools 35.0.0), then run `gradle assembleRelease`
 with Gradle 8.9. The APK is written to `app/build/outputs/apk/release/`. A build from source is signed with *your*
 key, so it won't match the fingerprints above and can't update the released app.
+
+## Making a release
+
+Bump `versionCode` and `versionName` in `app/build.gradle`, commit, then push a tag like `v0.4.8`. The Release APK
+workflow builds and signs the APK, checks it's signed with the release key, and makes a draft release with its
+fingerprints. Write *What's new*, upload the APK to VirusTotal, then publish the draft.
+
+The workflow needs the signing key once, as the `SIGNING_KEYSTORE_B64` repository secret. Set it yourself; never
+paste it anywhere else:
+
+```
+base64 -w0 ~/.android/debug.keystore | gh secret set SIGNING_KEYSTORE_B64 --repo Lillymara/sxs-overlay
+```
